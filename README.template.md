@@ -10,6 +10,30 @@ It comes with second implementations of both layers, each written by a separate 
 
 > **Status:** research prototype. It is not production software and has not had an independent security review. See *Limits* below.
 
+## In brief
+
+An AI agent signs a proposal describing an action it wants to take. One or more human overseers named in a policy review it and sign ratifications. The Execution Gate lets the action run only if the signatures, the policy, the ratified payload digest, the validity times and the replay checks all pass; otherwise it denies. Each decision is appended to a hash-chained log, and anyone holding the artifacts and the policy's trust anchors can verify an authorization offline. The optional SCITT layer adds a Transparency Service that logs each authorization and issues a Receipt, and a gate that executes only with a valid Receipt.
+
+## Quick start
+
+```bash
+git clone https://github.com/rnfck88qng-a11y/sar-cose && cd sar-cose
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+PYTHON=.venv/bin/python ./run_tests.sh
+```
+
+The last command runs every suite: the reference implementations, both second implementations and the reconstructed blind version. Each suite ends with `OK` and the script exits with status 0. The published runs used CPython {{meta.python}} on {{meta.os}} with cbor2 {{meta.libs.cbor2}}, cryptography {{meta.libs.cryptography}}, hypothesis {{meta.libs.hypothesis}} and pycose {{meta.libs.pycose}}.
+
+## Checking the published results
+
+The figures in this README, in `RESULTS.md` and in the paper all come from `results/paper_claims.json`, which `tools/make_claims.py` derives from the archived run records in [`results/runs/`](results/README.md). Each record holds the command, seeds, environment, git commit, counts and the full log of one run. To check them:
+
+1. Run the test suite as in *Quick start*, and the spec checks listed under *Run* below (`spec/gen_vectors.py --check`, `spec/cddl_check.py`, `spec/run_vectors.py`, `spec/check_manifest.py --check`).
+2. Run `.venv/bin/python tools/check_claims.py README.md`. It fails if any figure in the README disagrees with the claims file.
+3. Run `.venv/bin/python tools/make_claims.py`, then `git diff results/paper_claims.json`. The values should not change. The list of source runs gains `claims_check.json`, a run record added after the claims were made.
+
+`make_results.sh` and `tools/run_slow.sh` re-run everything and overwrite the records in `results/`, which is how the published records were made. Use `git diff` afterwards to compare your counts with the released ones.
+
 ## What it does
 
 - **Proposal and Ratification Statements** are tagged `COSE_Sign1` objects (RFC 9052).
@@ -144,7 +168,7 @@ Apache License 2.0. See `LICENSE`.
 
 ## Citing
 
-Version v1.3.0 (used in the SARWP v1.3 paper): [doi:10.5281/zenodo.23341360](https://doi.org/10.5281/zenodo.23341360). Version v1.2.0 (used in the SARWP v1.2 paper): [doi:10.5281/zenodo.23279965](https://doi.org/10.5281/zenodo.23279965). For all versions, use [doi:10.5281/zenodo.23270795](https://doi.org/10.5281/zenodo.23270795).
+Version v1.3.0 (used in the SARWP v1.3 paper): [doi:10.5281/zenodo.23341360](https://doi.org/10.5281/zenodo.23341360). Version v1.2.0 (used in the SARWP v1.2 paper): [doi:10.5281/zenodo.23279965](https://doi.org/10.5281/zenodo.23279965). For all versions, use [doi:10.5281/zenodo.23270795](https://doi.org/10.5281/zenodo.23270795). [`CITATION.cff`](CITATION.cff) carries the citation metadata with the all-versions DOI; GitHub shows it as "Cite this repository".
 
 > Mikulić, A. (2026). *sar-cose: minimal reference implementation of the Sovereign Acceptance Runtime (SAR)* (v1.3.0). Zenodo. https://doi.org/10.5281/zenodo.23341360
 
