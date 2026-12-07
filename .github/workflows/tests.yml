@@ -1,0 +1,35 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # The published runs were made on macOS arm64 with CPython 3.14 (results/runs/tests.json).
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+      - name: Run the test suites
+        run: PYTHON=.venv/bin/python ./run_tests.sh
+      - name: Check README figures against results/paper_claims.json
+        run: .venv/bin/python -B tools/check_claims.py README.md
+      - name: Check README.md is rendered from README.template.md
+        run: |
+          .venv/bin/python -B tools/render_claims.py README.template.md "$RUNNER_TEMP/README.md"
+          diff -u README.md "$RUNNER_TEMP/README.md"
