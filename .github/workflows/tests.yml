@@ -26,7 +26,7 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -r requirements.txt
       - name: Run the test suites
-        run: PYTHON=.venv/bin/python ./run_tests.sh
+        run: PYTHON="$PWD/.venv/bin/python" ./run_tests.sh
       - name: Check README figures against results/paper_claims.json
         run: .venv/bin/python -B tools/check_claims.py README.md
       - name: Check README.md is rendered from README.template.md
