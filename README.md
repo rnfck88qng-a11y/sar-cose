@@ -12,7 +12,7 @@ It comes with second implementations of both layers, each written by a separate 
 
 ## In brief
 
-An AI agent signs a proposal describing an action it wants to take. One or more human overseers named in a policy review it and sign ratifications. The Execution Gate lets the action run only if the signatures, the policy, the ratified payload digest, the validity times and the replay checks all pass; otherwise it denies. Each decision is appended to a hash-chained log, and anyone holding the artifacts and the policy's trust anchors can verify an authorization offline. The optional SCITT layer adds a Transparency Service that logs each authorization and issues a Receipt, and a gate that executes only with a valid Receipt.
+An AI agent signs a proposal describing an action it wants to take. One or more human overseers named in a policy review it and sign ratifications. The Execution Gate lets the action run only if the signatures, the policy, the ratified payload digest, the validity times and the replay checks all pass; otherwise it denies. Each decision is appended to a hash-chained log, and anyone holding the artifacts and the policy's trust anchors can verify an authorization offline. The optional SCITT layer adds a Transparency Service, which evaluates the Registration Policy before it registers an authorization in its log and issues a Receipt, and a gate that executes only with a valid Receipt.
 
 ## Quick start
 
@@ -26,11 +26,11 @@ The last command runs every suite: the reference implementations, both second im
 
 ## Checking the published results
 
-The figures in this README, in `RESULTS.md` and in the paper all come from `results/paper_claims.json`, which `tools/make_claims.py` derives from the archived run records in [`results/runs/`](results/README.md). Each record holds the command, seeds, environment, git commit, counts and the full log of one run. To check them:
+The figures in this README and in the paper v1.3 are rendered from `results/paper_claims.json`, which `tools/make_claims.py` derives from the archived run records in [`results/runs/`](results/README.md); `RESULTS.md` is regenerated from the same records. Each record holds the command, seeds, environment, git commit, counts and the full log of one run. To check them:
 
-1. Run the test suite as in *Quick start*, and the spec checks listed under *Run* below (`spec/gen_vectors.py --check`, `spec/cddl_check.py`, `spec/run_vectors.py`, `spec/check_manifest.py --check`).
-2. Run `.venv/bin/python tools/check_claims.py README.md`. It fails if any figure in the README disagrees with the claims file.
-3. Run `.venv/bin/python tools/make_claims.py`, then `git diff results/paper_claims.json`. The values should not change. The list of source runs gains `claims_check.json`, a run record added after the claims were made.
+1. Run the test suite as in *Quick start*, and the spec checks listed under *Run* below (`spec/gen_vectors.py --check`, `spec/cddl_check.py`, `spec/run_vectors.py`, `spec/check_manifest.py --check`). The suite prints the statistics of the default run (scenarios, instants, decision pairs, disagreements), which you can compare with the *Results* table.
+2. Run `.venv/bin/python tools/check_claims.py README.md`. It fails if a placeholder is unresolved or a count in the README (tests, mutants, scenarios and so on) is not a value in the claims file.
+3. In a full clone (the script reads an older `RESULTS.md` from git history), run `.venv/bin/python tools/make_claims.py`, then `git diff results/paper_claims.json`. The values should not change; the list of source runs gains `claims_check.json`, a run record added after the claims were made. Restore the file with `git checkout -- results/paper_claims.json`.
 
 `make_results.sh` and `tools/run_slow.sh` re-run everything and overwrite the records in `results/`, which is how the published records were made. Use `git diff` afterwards to compare your counts with the released ones.
 
