@@ -162,6 +162,10 @@ All randomized tests use fixed seeds, which makes them a reproducible test set. 
 - **Keys:** keys are generated in memory, with no HSM or rotation procedure; revocation is a policy change. The overseer's review interface (what the human actually saw) is not addressed.
 - **Not a security audit.** Tests and mutants show that the specified guards exist and are exercised. They do not show the absence of other bugs.
 
+## Related
+
+- [AI, the Future, and Digital Legacy](https://ai-digital-legacy.pages.dev/) is a position paper that applies the same human-approval gate to AI acting after a person's death. Its [companion page](https://ai-digital-legacy.pages.dev/sar/) explains SAR for general readers.
+
 ## License
 
 Apache License 2.0. See `LICENSE`.
