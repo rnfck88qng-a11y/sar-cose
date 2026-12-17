@@ -21,5 +21,7 @@ if [ -f independent/scitt/test_indep_scitt.py ]; then
   echo "== second SCITT implementation (independent/scitt/): its own tests"
   (cd independent/scitt && PYTHONPATH=.:.. "$PY" -m unittest test_indep_scitt) || rc=1
 fi
+echo "== result tooling (tools/archive_run.py, tools/make_claims.py) and replay keys of the second implementation"
+(cd tools && "$PY" -m unittest test_tools) || rc=1
 rm -rf .hypothesis independent/.hypothesis independent/original_blind/.hypothesis independent/scitt/.hypothesis
 exit $rc

@@ -40,8 +40,43 @@ def ints(pattern, text, cast=int):
     return [tuple(cast(x) for x in m.groups()) for m in re.finditer(pattern, text)]
 
 
+# One pattern per statistics line printed by the randomized tests; each family is printed once per seed
+# run, so every family must appear, all equally often, and a line that looks like a statistics line
+# but matches no pattern is an error (a reworded line must not drop out and read as 0 disagreements).
+STAT_LINES = {
+    "equiv": r"gate/offline equivalence seed=\d+: (\d+) scenarios, (\d+) instants \((\d+) allowed\), (\d+) disagreements",
+    "random": r"differential seed=\d+: (\d+) allowed \(replay-relevant\), (\d+) denied, (\d+) disagreements with the model",
+    # unittest -v may print its " ok" on the same line, depending on how stdout and stderr interleave
+    "fault": r"single-fault seed=\d+: [^\n]*?allowed[ \t]*(?:ok[ \t]*)?(?:\n|$)",
+    "equiv_both": r"both implementations, seed=\d+: (\d+) scenarios, (\d+) instants each, (\d+) disagreements",
+    "cross_random": r"cross random/seed\d+: (\d+) decision pairs, (\d+) allowed, (\d+) disagreements",
+    "cross_fault": r"cross fault/seed\d+: (\d+) decision pairs, (\d+) allowed, (\d+) disagreements",
+    "scitt_diff": r"scitt differential seed=\d+: (\d+) scenarios, (\d+) instants \((\d+) registered\), "
+                  r"(\d+) disagreements",
+}
+STAT_HINT = re.compile(r"seed|disagree|decision pair|scenarios|instants", re.I)
+
+
+def check_stat_lines(log):
+    """Errors for missing, unevenly repeated or unrecognised statistics lines (never read as zero)."""
+    counts = {k: len(re.findall(p, log)) for k, p in STAT_LINES.items()}
+    for k, n in counts.items():
+        if not n:
+            ERR.append(f"no {k} statistics line in the log")
+    if len(set(counts.values())) > 1:
+        ERR.append(f"statistics lines appear unevenly: {counts}")
+    for line in log.splitlines():
+        if line.startswith("    ") and STAT_HINT.search(line) and not any(re.search(p, line + "\n")
+                                                                         for p in STAT_LINES.values()):
+            ERR.append(f"unrecognised statistics line: {line.strip()[:120]}")
+    for k in ("equiv", "random", "equiv_both", "cross_random", "cross_fault", "scitt_diff"):
+        if any(int(m.groups()[-1]) for m in re.finditer(STAT_LINES[k], log)):
+            ERR.append(f"{k}: disagreements")
+
+
 def stats(log):
     """Statistics printed by the randomized tests (default or deep run)."""
+    check_stat_lines(log)
     out = {}
     eq = ints(r"gate/offline equivalence seed=\d+: (\d+) scenarios, (\d+) instants \((\d+) allowed\)", log)
     out["equiv"] = {"seeds": len(eq), "scenarios": sum(x[0] for x in eq), "instants": sum(x[1] for x in eq),
@@ -49,7 +84,7 @@ def stats(log):
     dif = ints(r"differential seed=\d+: (\d+) allowed \(replay-relevant\), (\d+) denied", log)
     out["random"] = {"seeds": len(dif), "scenarios": sum(a + b for a, b in dif), "allowed": sum(a for a, _ in dif),
                      "denied": sum(b for _, b in dif)}
-    sf = re.findall(r"single-fault seed=\d+: ([^\n]*?allowed)\s*(?:\n|$)", log)
+    sf = re.findall(r"single-fault seed=\d+: ([^\n]*?allowed)[ \t]*(?:ok[ \t]*)?(?:\n|$)", log)
     total = free = 0
     types = set()
     for line in sf:
