@@ -140,5 +140,19 @@ class ClaimsStatLines(unittest.TestCase):
         self.assertTrue(make_claims.ERR)
 
 
+class IndepReplayKeys(unittest.TestCase):
+    def test_keys_are_unambiguous_with_free_text_policy_ids(self):
+        m = _load_indep()
+
+        def k(pid, n):
+            return m._replay_keys({"policy_id": pid, "nonce": n, "proposal_id": "00" * 16,
+                                   "proposal_digest": "d"}, None)[2]
+        self.assertTrue(m._is_id("a|t:x"))
+        self.assertNotEqual(k("a", "x|t:y"), k("a|t:x", "y"))
+        self.assertNotEqual(k("a", "x"), k("a", b"x"))     # text and bytes nonces stay distinct
+        self.assertEqual(k("a", "x"), k("a", "x"))
+        self.assertNotEqual(k("a", "N1"), k("a", "n1"))    # compared exactly
+
+
 if __name__ == "__main__":
     unittest.main()
