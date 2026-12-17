@@ -592,7 +592,9 @@ class Store:
 def _replay_keys(info: dict, runtime_payload) -> list[str]:
     pid = info["policy_id"]
     n = info["nonce"]
-    n_repr = ("t:" + n) if isinstance(n, str) else ("b:" + n.hex())
+    # The policy id is free text and may contain "|"; the last component must not, or
+    # (policy "a", nonce "x|t:y") and (policy "a|t:x", nonce "y") would share one key.
+    n_repr = ("t:" + n.encode("utf-8").hex()) if isinstance(n, str) else ("b:" + n.hex())
     keys = [
         f"proposal_id|{pid}|{info['proposal_id']}",
         f"proposal_digest|{info['proposal_digest']}",
