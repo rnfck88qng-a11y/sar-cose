@@ -7,8 +7,9 @@ records the command, the environment overrides (including SAR_SEEDS / SAR_DEEP),
 and whether the working tree was dirty, sha256 of the implementation modules, the Python and
 library versions, OS, CPU, the 1/5/15-minute load averages before and after, wall-clock duration,
 the exit code, pass/fail, and every unittest summary block found in the output ("Ran N tests" +
-OK/FAILED). Home-directory paths are replaced by "~" in both files. Re-running a NAME overwrites
-its record (git history keeps earlier ones). Exit code is that of the command.
+OK/FAILED). Home-directory paths, as spelled in HOME and as resolved through symlinks, are replaced
+by "~" in both files. Re-running a NAME overwrites its record (git history keeps earlier ones). Exit
+code is that of the command.
 
 With --expect-fail the run passes only if the command failed its tests the expected way: exit code
 1, a unittest summary "FAILED (failures=N)" with no errors, and no uncaught traceback after the
@@ -31,12 +32,17 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNS = ROOT / "results" / "runs"
 HOME = os.path.expanduser("~")
+# every spelling of the home directory, longest first, so a resolved path is not left half-replaced
+HOMES = sorted({h for h in (HOME, os.path.realpath(HOME)) if h.strip("/")}, key=len, reverse=True)
 MODULES = ["sar_cose.py", "sar_scitt.py", "independent/sar_indep.py", "independent/original_blind/sar_indep.py"]
 LIBS = ["cbor2", "cryptography", "pycose", "hypothesis", "coverage"]
 
 
 def sanitize(s):
-    return s.replace(HOME, "~")
+    # whole path components only: HOME=/home/al must not turn /home/alex into ~ex
+    for h in HOMES:
+        s = re.sub(re.escape(h) + r"(?![\w.-])", "~", s)
+    return s
 
 
 def git(*args):

@@ -69,6 +69,24 @@ class ArchiveExpectFail(unittest.TestCase):
         self.assertTrue(archive_run.expected_failure(1, log, archive_run.unittest_blocks(log)))
 
 
+class ArchiveSanitize(unittest.TestCase):
+    def test_symlinked_home_real_path_is_scrubbed(self):
+        with tempfile.TemporaryDirectory() as d:
+            real = os.path.realpath(d)
+            os.mkdir(os.path.join(real, "real"))
+            os.symlink(os.path.join(real, "real"), os.path.join(real, "home"))
+            home = os.path.join(real, "home")
+            homes = sorted({home, os.path.realpath(home)}, key=len, reverse=True)
+            with mock.patch.object(archive_run, "HOMES", homes):
+                self.assertEqual(archive_run.sanitize(f"{real}/real/sar-cose"), "~/sar-cose")
+                self.assertEqual(archive_run.sanitize(f"{real}/home/sar-cose"), "~/sar-cose")
+                self.assertEqual(archive_run.sanitize(f"cwd={real}/real"), "cwd=~")
+
+    def test_only_whole_components(self):
+        with mock.patch.object(archive_run, "HOMES", ["/home/al"]):
+            self.assertEqual(archive_run.sanitize("/home/al/x /home/alex/y /home/al"), "~/x /home/alex/y ~")
+
+
 class ClaimsStatLines(unittest.TestCase):
     def setUp(self):
         self.log = (ROOT / "results" / "runs" / "deep.log").read_text()
