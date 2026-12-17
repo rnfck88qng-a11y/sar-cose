@@ -9,6 +9,11 @@ library versions, OS, CPU, the 1/5/15-minute load averages before and after, wal
 the exit code, pass/fail, and every unittest summary block found in the output ("Ran N tests" +
 OK/FAILED). Home-directory paths are replaced by "~" in both files. Re-running a NAME overwrites
 its record (git history keeps earlier ones). Exit code is that of the command.
+
+With --expect-fail the run passes only if the command failed its tests the expected way: exit code
+1, a unittest summary "FAILED (failures=N)" with no errors, and no uncaught traceback after the
+last summary. A crash (a signal, another exit code, an import error, an
+uncaught exception, or no unittest summary at all) does not count as the expected failure.
 """
 import argparse
 import datetime
@@ -74,6 +79,16 @@ def unittest_blocks(text):
     return blocks
 
 
+def expected_failure(returncode, text, blocks, code=1):
+    """True only if the command failed its unittest tests the expected way, not by crashing."""
+    if returncode != code or not blocks:
+        return False
+    if not all(re.fullmatch(r"FAILED \(failures=\d+\)", b["result"]) for b in blocks):
+        return False
+    last = list(re.finditer(r"^Ran \d+ tests? in ", text, re.M))[-1].start()
+    return "Traceback (most recent call last)" not in text[last:]
+
+
 def main():
     argv = sys.argv[1:]
     if "--" not in argv:
@@ -82,7 +97,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("name")
     ap.add_argument("--env", action="append", default=[])
-    ap.add_argument("--expect-fail", action="store_true", help="the command is expected to exit non-zero")
+    ap.add_argument("--expect-fail", action="store_true",
+                    help="the command is expected to fail its unittest tests (not to crash)")
     ap.add_argument("--python", default=os.environ.get("PYTHON", sys.executable))
     args = ap.parse_args(argv[:i])
     cmd = argv[i + 1:]
@@ -99,6 +115,7 @@ def main():
     duration = time.monotonic() - t0
     load_after = os.getloadavg()
     out = sanitize(p.stdout)
+    blocks = unittest_blocks(out)
     rec = {
         "name": args.name,
         "command": [sanitize(c) for c in cmd],
@@ -117,8 +134,9 @@ def main():
         "environment": environment(args.python),
         "exit_code": p.returncode,
         "expect_fail": args.expect_fail,
-        "passed": (p.returncode != 0) if args.expect_fail else (p.returncode == 0),
-        "unittest": unittest_blocks(out),
+        "passed": expected_failure(p.returncode, out, blocks) if args.expect_fail
+        else (p.returncode == 0),
+        "unittest": blocks,
         "log": f"results/runs/{args.name}.log",
     }
     (RUNS / f"{args.name}.log").write_text(out)
