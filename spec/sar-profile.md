@@ -173,7 +173,9 @@ Let a proposal have nominal interval `[issued_at, expires_at)` and each ratifica
 
 **SAR-REQ-083** (MUST) Consumption MUST NOT depend on the evaluation instant: a replay presented at any later instant MUST be denied.
 
-**SAR-REQ-084** (MUST) A denial MUST consume nothing; a request denied for any reason other than replay can be presented again (for example with further ratifications) and allowed.
+**SAR-REQ-084** (MUST) A denial issued before the consumption step of SAR-REQ-085 has committed MUST consume nothing; a request so denied for any reason other than replay can be presented again (for example with further ratifications) and allowed. A failure after that step has committed is not covered by this rule: it is governed by SAR-REQ-086.
+
+**SAR-REQ-086** (MUST) If the consumption step of SAR-REQ-085 has committed but the gate cannot complete the decision (for example the store's checkpoint cannot be published or the response cannot be produced), the gate MUST NOT return ALLOW, the authorization MUST remain consumed (it MUST NOT be re-enabled), and the gate MUST report this outcome distinctly from every pre-commit denial (reference reason `committed_unconfirmed`, class `store_failure`), so that a caller does not treat the authorization as unused. A later presentation is denied as replay. This is at-most-once, not exactly-once: the authorized operation may never be executed, and a new proposal and ratification are needed to perform it. (Review finding F5, 2026-11-23.)
 
 **SAR-REQ-085** (MUST) Consumption of all replay keys and recording of the ALLOW decision MUST be one atomic step that completes before the gate returns ALLOW (consume-then-execute: at most once), and consumed keys MUST persist across restarts of the gate. Several gates that share a replay store MUST serialize this step so that a given authorization is allowed at most once.
 
@@ -214,7 +216,7 @@ verify_offline(proposal, rats, policy, at=None):
 
 **SAR-REQ-092** (SHOULD) The decision log SHOULD be tamper-evident relative to an externally retained checkpoint: for example a hash chain whose head is signed after every commit, so that anyone retaining a signed checkpoint outside the store can detect later modification, truncation or rewriting. The log format is local to an implementation and is not part of the wire profile.
 
-**SAR-REQ-093** (SHOULD) A gate SHOULD be able to check, before every ALLOW, that its replay store has not been rolled back relative to a checkpoint retained in a separate trust domain (an anchor), and SHOULD refuse every ALLOW otherwise. Without such a check, anyone who can replace the store with an older copy can re-enable consumed authorizations.
+**SAR-REQ-093** (SHOULD) A gate SHOULD be able to check, before every ALLOW, that its replay store has not been rolled back relative to a checkpoint retained in a separate trust domain (an anchor), and SHOULD refuse every ALLOW otherwise. Without such a check, anyone who can replace the store with an older copy can re-enable consumed authorizations. A checkpoint protects only the log prefix it covers: a fixed (static) checkpoint does not protect authorizations consumed after it was taken; only an anchor advanced with every ALLOW, itself protected against replacement, covers later authorizations. A temporary file in a test is not a separate trust domain.
 
 ### 13.1 Deny-reason taxonomy
 
@@ -233,7 +235,7 @@ verify_offline(proposal, rats, policy, at=None):
 | `time_invalid` | proposal expired; ratification expired; dated more than τ in the future; outside review window; no common interval | 050–053 |
 | `payload_mismatch` | digest differs; payload octets not deterministic CBOR | 030, 070, 071 |
 | `replay` | proposal id, nonce or transaction id consumed | 080–083 |
-| `store_failure` | decision could not be recorded; store inconsistent with its anchor | 091, 093 |
+| `store_failure` | decision could not be recorded; store inconsistent with its anchor; consumption committed but decision not confirmed | 086, 091, 093 |
 | `receipt_invalid` | (Sections 15–18) missing; malformed; untrusted log or key; inclusion proof fails (including a Receipt for another statement set, proposal, policy or kind); registration time outside validity; stale or future-dated Receipt | 130–136 |
 | `registration_conflict` | (TS only) authorization already registered for the proposal; registered rejection (veto) | 122, 123 |
 

@@ -37,12 +37,14 @@
     "gate-002",
     "gate-014",
     "gate-015",
-    "gate-022"
+    "gate-022",
+    "gate-022b"
    ],
    "tests": [
     "test_sar_hardening.EncodingEdges.test_protected_header_with_extra_parameter_rejected",
     "test_sar_cose_specific.CoseStructureTests.test_non_deterministic_protected_header_rejected",
-    "test_sar_cose_specific.CoseStructureTests.test_protected_header_tampering_rejected"
+    "test_sar_cose_specific.CoseStructureTests.test_protected_header_tampering_rejected",
+    "test_sar_cross.CrossImplementation.test_boolean_header_label_is_rejected"
    ],
    "text": "`protected` MUST be a byte string containing the deterministic CBOR encoding of a map with exactly the three labels 1 (alg), 3 (content type) and 4 (kid). A rec"
   },
@@ -961,7 +963,25 @@
    "tests": [
     "test_sar_hardening.SemanticsRules.test_s10_denial_consumes_nothing"
    ],
-   "text": "A denial MUST consume nothing; a request denied for any reason other than replay can be presented again (for example with further ratifications) and allowed."
+   "text": "A denial issued before the consumption step of SAR-REQ-085 has committed MUST consume nothing; a request so denied for any reason other than replay can be prese"
+  },
+  {
+   "cddl_rule": "",
+   "level": "MUST",
+   "requirement": "SAR-REQ-086",
+   "section": "11",
+   "status_sar_cose": "pass",
+   "status_sar_indep": "not-implemented",
+   "status_sar_indep_scitt": "n/a (core path is sar_indep)",
+   "status_sar_scitt": "n/a (core path is sar_cose)",
+   "test_vectors": [
+    "seq-133"
+   ],
+   "tests": [
+    "test_sar_hardening.RollbackAndCrash.test_postcommit_failure_is_reported_as_committed_unconfirmed",
+    "test_sar_hardening.RollbackAndCrash.test_crash_at_every_statement_allows_at_most_once"
+   ],
+   "text": "If the consumption step of SAR-REQ-085 has committed but the gate cannot complete the decision (for example the store's checkpoint cannot be published or the re"
   },
   {
    "cddl_rule": "",
@@ -969,11 +989,12 @@
    "requirement": "SAR-REQ-085",
    "section": "11",
    "status_sar_cose": "pass",
-   "status_sar_indep": "pass",
+   "status_sar_indep": "pass (some vectors n/a)",
    "status_sar_indep_scitt": "n/a (core path is sar_indep)",
    "status_sar_scitt": "n/a (core path is sar_cose)",
    "test_vectors": [
-    "seq-119"
+    "seq-119",
+    "seq-133"
    ],
    "tests": [
     "test_sar_properties.StoreConcurrencyTests.test_concurrent_presentations_allow_exactly_once",
@@ -1012,6 +1033,7 @@
     "gate-020",
     "gate-021",
     "gate-022",
+    "gate-022b",
     "gate-023",
     "gate-024",
     "gate-025",
@@ -1086,7 +1108,8 @@
     "seq-118",
     "seq-119",
     "seq-120",
-    "seq-132"
+    "seq-132",
+    "seq-133"
    ],
    "tests": [
     "test_sar_conformance.SarTests.test_09_offline_verification_needs_only_artifacts",
@@ -1150,6 +1173,7 @@
     "gate-020",
     "gate-021",
     "gate-022",
+    "gate-022b",
     "gate-023",
     "gate-024",
     "gate-025",
@@ -1224,7 +1248,8 @@
     "seq-118",
     "seq-119",
     "seq-120",
-    "seq-132"
+    "seq-132",
+    "seq-133"
    ],
    "tests": [
     "test_sar_properties.DifferentialTests.test_gate_allows_at_t_iff_offline_verification_at_t",
@@ -1261,6 +1286,7 @@
     "gate-020",
     "gate-021",
     "gate-022",
+    "gate-022b",
     "gate-023",
     "gate-024",
     "gate-025",
@@ -1335,7 +1361,8 @@
     "seq-118",
     "seq-119",
     "seq-120",
-    "seq-132"
+    "seq-132",
+    "seq-133"
    ],
    "tests": [
     "test_sar_hardening.GateEdges.test_denials_are_recorded_in_the_log",
@@ -1393,7 +1420,8 @@
    "test_vectors": [],
    "tests": [
     "test_sar_hardening.RollbackAndCrash.test_anchor_refuses_a_rolled_back_or_truncated_database",
-    "test_sar_hardening.RollbackAndCrash.test_rollback_without_anchor_reenables_a_consumed_authorization"
+    "test_sar_hardening.RollbackAndCrash.test_rollback_without_anchor_reenables_a_consumed_authorization",
+    "test_sar_hardening.RollbackAndCrash.test_static_anchor_protects_its_prefix_only"
    ],
    "text": "A gate SHOULD be able to check, before every ALLOW, that its replay store has not been rolled back relative to a checkpoint retained in a separate trust domain "
   },
@@ -1426,6 +1454,7 @@
     "gate-020",
     "gate-021",
     "gate-022",
+    "gate-022b",
     "gate-023",
     "gate-024",
     "gate-025",
@@ -1525,6 +1554,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -1546,7 +1578,8 @@
     "seq-118",
     "seq-119",
     "seq-120",
-    "seq-132"
+    "seq-132",
+    "seq-133"
    ],
    "tests": [
     "test_sar_hardening.MutationSweepGaps.test_missing_inputs_are_denied_for_the_right_reason"
@@ -1814,6 +1847,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -1826,7 +1862,8 @@
     "sc-028"
    ],
    "tests": [
-    "test_sar_scitt.ReceiptAdversarial.test_receipt_header_variants"
+    "test_sar_scitt.ReceiptAdversarial.test_receipt_header_variants",
+    "test_sar_scitt.SweepGaps.test_boolean_in_place_of_integer_one_in_a_receipt_header_is_rejected"
    ],
    "text": "A Receipt MUST be a COSE_Sign1 (tag 18) whose protected header is exactly `{1: -19, 4: kid, 395: 1, 15: {1: log_id, 6: registered_at}}` with `kid` the UTF-8 enc"
   },
@@ -1863,6 +1900,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -1913,6 +1953,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -1962,6 +2005,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -2072,6 +2118,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -2123,6 +2172,9 @@
     "sc-018",
     "sc-019",
     "sc-019b",
+    "sc-019c",
+    "sc-019d",
+    "sc-019e",
     "sc-020",
     "sc-021",
     "sc-022",
@@ -2171,30 +2223,30 @@
  ],
  "summary": {
   "may": 0,
-  "must": 67,
-  "must_with_vectors": 67,
-  "requirements": 71,
+  "must": 68,
+  "must_with_vectors": 68,
+  "requirements": 72,
   "should": 4,
   "status": {
    "sar_cose": {
     "not-implemented": 19,
-    "pass": 52
+    "pass": 53
    },
    "sar_indep": {
-    "not-implemented": 23,
+    "not-implemented": 24,
     "pass": 48
    },
    "sar_indep_scitt": {
-    "n/a": 45,
+    "n/a": 46,
     "no-vectors": 3,
     "pass": 23
    },
    "sar_scitt": {
-    "n/a": 45,
+    "n/a": 46,
     "no-vectors": 3,
     "pass": 23
    }
   },
-  "vectors": 190
+  "vectors": 195
  }
 }

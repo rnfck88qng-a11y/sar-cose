@@ -10,6 +10,8 @@ import random
 import sys
 import unittest
 
+import cbor2
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "independent"))
 import sar_cose as A  # noqa: E402
 import sar_indep as B  # noqa: E402
@@ -99,6 +101,23 @@ class CrossImplementation(unittest.TestCase):
             self.assertEqual(A.to_cose(ra), B.to_cose(rb))
             self.assertEqual(A.from_cose(B.to_cose(rb))["body"], rb["body"])
             self.assertEqual(B.from_cose(A.to_cose(ra))["body"], ra["body"])
+
+    def test_boolean_header_label_is_rejected(self):
+        """Finding F4 / SAR-REQ-002: a Boolean true in place of the integer label 1 (alg), validly signed, is
+        rejected by both implementations (True == 1 in Python). The integer form, built the same way, is allowed."""
+        priv = T.KEYS["agent-1"][0]
+        good = A.make_proposal(priv, "agent-1", T.PAYLOAD, ttl=60, nonce="bool-label", now=NOW)
+        payload = A.dcbor(good["body"])
+        for label, want in ((1, True), (True, False)):
+            protected = A.dcbor({label: A.ALG_ED25519, 3: A.CT_PROPOSAL, 4: b"agent-1"})
+            cose = A.dcbor(cbor2.CBORTag(A.COSE_SIGN1_TAG, [
+                protected, {}, payload, priv.sign(A.dcbor(["Signature1", protected, b"", payload]))]))
+            for impl in (A, B):
+                with self.subTest(impl=impl.__name__, label=label):
+                    prop = impl.from_cose(cose)
+                    rat = impl.ratify(T.KEYS["ov-1"][0], "ov-1", prop, now=NOW)
+                    allowed, _, offline = decide(impl, 1, prop, [rat], T.PAYLOAD)
+                    self.assertEqual((allowed, offline), (want, want))
 
 
 if __name__ == "__main__":

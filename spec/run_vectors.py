@@ -58,7 +58,7 @@ def from_json(j, tag_ctor):
 # ------------------------------------------------------------------ adapters
 class SarCose:
     name = "sar_cose"
-    interfaces = {"payload_bytes"}
+    interfaces = {"payload_bytes", "postcommit_fault"}
     CLASSES = {
         "policy_invalid": "policy_invalid", "missing_proposal": "missing_evidence",
         "missing_ratification": "missing_evidence", "malformed_proposal": "invalid_statement",
@@ -72,6 +72,7 @@ class SarCose:
         "ratification_expired": "time_invalid", "no_common_validity": "time_invalid",
         "payload_mismatch": "payload_mismatch", "payload_not_canonical": "payload_mismatch", "replay": "replay",
         "deny_unlogged": "store_failure", "store_inconsistent_with_anchor": "store_failure",
+        "committed_unconfirmed": "store_failure",
         "invalid_clock": "invalid_request",
     }
 
@@ -112,6 +113,17 @@ class SarCose:
     @staticmethod
     def heal_log(store):
         store.__dict__.pop("_insert", None)
+
+    @staticmethod
+    def break_publish(store):
+        """Fail after COMMIT: publishing the signed checkpoint raises (SAR-REQ-086)."""
+        def fail(*a, **k):
+            raise sqlite3.OperationalError("injected post-commit publication failure")
+        store._publish = fail
+
+    @staticmethod
+    def heal_publish(store):
+        store.__dict__.pop("_publish", None)
 
     def classify(self, reason):
         base = reason.split(":", 1)[0] if reason.startswith("malformed:") else reason
@@ -403,10 +415,14 @@ def run_decision(ad, vec):
                 before = log_count(store)
                 if st.get("log_fails"):
                     ad.break_log(store)
+                if st.get("publish_fails"):
+                    ad.break_publish(store)
                 try:
                     allowed, reason = ad.authorize(gate, bytes.fromhex(st["payload_cbor"]), prop, rats, st["now"])
                 finally:
                     ad.heal_log(store)
+                    if st.get("publish_fails"):
+                        ad.heal_publish(store)
                 decision = "ALLOW" if allowed else "DENY"
                 cls = None if allowed else ad.classify(reason)
                 logged = log_count(store) - before

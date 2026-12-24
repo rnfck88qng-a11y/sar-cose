@@ -228,16 +228,18 @@ def parse_receipt(data):
     hdr = S.strict_loads(protected)
     check = MUT != "skip_receipt_header_check"
     if check:
-        if not (isinstance(hdr, Mapping) and set(hdr) == {HDR_ALG, HDR_KID, HDR_VDS, HDR_CWT}):
+        if not (isinstance(hdr, Mapping) and S._int_keys(hdr) and set(hdr) == {HDR_ALG, HDR_KID, HDR_VDS, HDR_CWT}):
             raise ReceiptError("receipt protected header must be exactly alg, kid, vds, CWT claims")
-        if hdr[HDR_ALG] != S.ALG_ED25519 or hdr[HDR_VDS] != VDS_RFC9162_SHA256:
+        # exact integer types (SAR-REQ-130): True == 1 in Python, so compare types as well as values
+        if (type(hdr[HDR_ALG]) is not int or hdr[HDR_ALG] != S.ALG_ED25519
+                or type(hdr[HDR_VDS]) is not int or hdr[HDR_VDS] != VDS_RFC9162_SHA256):
             raise ReceiptError("receipt algorithm or verifiable data structure not supported")
         if payload is not None:
             raise ReceiptError("receipt payload must be detached")
         if len(sig) != 64:
             raise ReceiptError("receipt signature must be 64 bytes")
     cwt = hdr[HDR_CWT]
-    if not (isinstance(cwt, Mapping) and set(cwt) == {CWT_ISS, CWT_IAT} and S._ident(cwt[CWT_ISS])
+    if not (isinstance(cwt, Mapping) and S._int_keys(cwt) and set(cwt) == {CWT_ISS, CWT_IAT} and S._ident(cwt[CWT_ISS])
             and S._uint(cwt[CWT_IAT])):
         raise ReceiptError("receipt CWT claims must be exactly iss and iat")
     log_id, reg = cwt[CWT_ISS], cwt[CWT_IAT]

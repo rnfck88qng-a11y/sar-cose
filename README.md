@@ -94,8 +94,10 @@ Each run is archived as a machine-readable record in [`results/`](results/README
 | `tools/archive_run.py`, `results/` | Machine-readable archive of every run |
 | `tools/audit_mutants.py` | The 20 semantic mutants of the external audit, ported to the current code |
 | `tools/cross_diff.py`, `tools/reproduce_blind_diff.sh` | Report of disagreements between the two implementations; reproduction of the pre-resolution comparison |
-| `CHANGES_v1.3.md`, `CHANGES_v1.2_round2.md` | What changed in v1.3 and in the second fix round of v1.2, and why |
+| `CHANGES_v1.3.1.md`, `CHANGES_v1.3.md`, `CHANGES_v1.2_round2.md` | What changed since v1.3.0, in v1.3 and in the second fix round of v1.2, and why |
 | `run_tests.sh`, `run_mutants.sh`, `run_stub_against_gaps.sh`, `make_results.sh`, `bench.py` | Runners |
+
+> The figures in the next two sections describe the v1.3.0 release runs. Changes made since that release are listed in [`CHANGES_v1.3.1.md`](CHANGES_v1.3.1.md).
 
 ## Test suites (180 tests on sar_cose and sar_scitt)
 

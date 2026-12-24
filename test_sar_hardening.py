@@ -574,11 +574,13 @@ class FaultyConnection:
     """Wraps a sqlite3 connection and raises once, at the n-th execute() call (crash injection)."""
 
     def __init__(self, db, fail_at):
-        self.db, self.fail_at, self.calls = db, fail_at, 0
+        self.db, self.fail_at, self.calls, self.raised, self.sql = db, fail_at, 0, None, []
 
     def execute(self, *args):
         self.calls += 1
+        self.sql.append(str(args[0]).split()[0].upper() if args else "")
         if self.calls == self.fail_at:
+            self.raised = self.sql[-1]
             raise sqlite3.OperationalError(f"injected failure at statement {self.calls}")
         return self.db.execute(*args)
 
@@ -715,20 +717,36 @@ class RollbackAndCrash(Base):
         failure after the commit returns DENY although the authorization is consumed: it is then
         neither executed nor reusable (at-most-once, not exactly-once)."""
         p, r = self.good()
-        probe = S.Store()
-        probe.db = counter = FaultyConnection(probe.db, fail_at=None)
-        self.assertTrue(S.Gate(self.policy, probe).authorize(PAYLOAD, p, r, now=NOW)[0])
-        n_statements = counter.calls
-        self.assertGreater(n_statements, 3)
+
+        def statements(use_anchor):
+            # count per store mode: an anchored ALLOW runs more statements (anchor check reads, COMMIT after the
+            # anchor save, the post-commit checkpoint query) than an unanchored one (review finding F5)
+            with tempfile.TemporaryDirectory() as d:
+                anchor = S.FileAnchor(os.path.join(d, "anchor.json")) if use_anchor else None
+                probe = S.Store(os.path.join(d, "sar.db"), signing_key=S.new_keypair()[0], anchor=anchor)
+                probe.db = counter = FaultyConnection(probe.db, fail_at=None)
+                self.assertTrue(S.Gate(self.policy, probe).authorize(PAYLOAD, p, r, now=NOW)[0])
+                probe.close()
+                return counter.calls, counter.sql
+        counts = {mode: statements(mode) for mode in (False, True)}
+        self.assertGreater(counts[True][0], counts[False][0], "the anchored path has its own fault positions")
+        for mode, (n, sql) in counts.items():
+            self.assertGreater(n, 3)
+            self.assertIn("COMMIT", sql, mode)
+            self.assertEqual(sql[-1], "SELECT", f"last statement is the post-commit checkpoint query ({mode})")
+        exercised = {False: set(), True: set()}
         for use_anchor in (False, True):
+            n_statements = counts[use_anchor][0]
             for fail_at in range(1, n_statements + 1):
                 with self.subTest(fail_at=fail_at, anchor=use_anchor), tempfile.TemporaryDirectory() as d:
                     key, _ = S.new_keypair()
                     path = os.path.join(d, "sar.db")
                     anchor = S.FileAnchor(os.path.join(d, "anchor.json")) if use_anchor else None
                     s = S.Store(path, signing_key=key, anchor=anchor)
-                    s.db = FaultyConnection(s.db, fail_at)
+                    s.db = faulty = FaultyConnection(s.db, fail_at)
                     results = [S.Gate(self.policy, s).authorize(PAYLOAD, p, r, now=NOW)]
+                    self.assertIsNotNone(faulty.raised, "the fault was actually injected at this position")
+                    exercised[use_anchor].add((fail_at, faulty.raised))
                     s.close()
                     for _ in range(2):                              # restart and retry
                         s = S.Store(path, signing_key=key, anchor=anchor)
@@ -745,6 +763,59 @@ class RollbackAndCrash(Base):
                         self.assertEqual(results[-1], (False, "store_inconsistent_with_anchor"))
                     elif allowed == 0:  # failure after the commit: consumed but not executed (at most once)
                         self.assertEqual(results[1:], [(False, "replay")] * 2, results)
+                        # SAR-REQ-086: reported distinctly from a pre-commit denial, never as "nothing consumed"
+                        self.assertEqual(results[0], (False, "committed_unconfirmed"), results)
+                    if records == 0 and allowed == 0 and use_anchor is False:
+                        self.assertEqual(consumed, 0, results)              # pre-commit failure consumed nothing
+        for mode in (False, True):
+            self.assertEqual(len(exercised[mode]), counts[mode][0], f"every position injected once ({mode})")
+            self.assertIn("COMMIT", {k for _, k in exercised[mode]}, mode)
+
+    def test_postcommit_failure_is_reported_as_committed_unconfirmed(self):
+        """Review finding F5 / SAR-REQ-086: consumption committed, then publishing the checkpoint fails. The gate
+        denies, the authorization stays consumed (never re-enabled), and the reason differs from every pre-commit
+        denial; a later presentation is a replay."""
+        p, r = self.good()
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sar.db")
+            s = S.Store(path)
+
+            def fail():
+                raise sqlite3.OperationalError("injected post-commit publication failure")
+            s._publish = fail
+            self.assertEqual(S.Gate(self.policy, s).authorize(PAYLOAD, p, r, now=NOW), (False, "committed_unconfirmed"))
+            del s._publish
+            self.assertEqual(s.db.execute("select count(*) from consumed").fetchone()[0], 2)
+            self.assertEqual(self._allow_count(path), 1)
+            self.assertEqual(S.Gate(self.policy, s).authorize(PAYLOAD, p, r, now=NOW + 1), (False, "replay"))
+            s.close()
+
+    def test_static_anchor_protects_its_prefix_only(self):
+        """Review finding F5 (anchor qualification): a static checkpoint taken before an ALLOW does not protect
+        that ALLOW against a rollback to the checkpoint state; an advancing FileAnchor does."""
+        import shutil
+        p, r = self.good()
+        outcome = {}
+        for kind in ("static", "file"):
+            with tempfile.TemporaryDirectory() as d:
+                key, _ = S.new_keypair()
+                path = os.path.join(d, "sar.db")
+                s = S.Store(path, signing_key=key)
+                cp0 = s.checkpoint()
+                s.close()
+                shutil.copy(path, path + ".initial")
+                anchor = S.StaticAnchor(cp0) if kind == "static" else S.FileAnchor(os.path.join(d, "anchor.json"))
+                if kind == "file":
+                    anchor.save(cp0)
+                s = S.Store(path, signing_key=key, anchor=anchor)
+                self.assertTrue(S.Gate(self.policy, s).authorize(PAYLOAD, p, r, now=NOW)[0])
+                s.close()
+                shutil.copy(path + ".initial", path)                  # roll the database back to the checkpoint
+                s = S.Store(path, signing_key=key, anchor=anchor)
+                outcome[kind] = S.Gate(self.policy, s).authorize(PAYLOAD, p, r, now=NOW + 1)
+                s.close()
+        self.assertEqual(outcome["static"], (True, "ok"), "a static checkpoint does not cover later authorizations")
+        self.assertEqual(outcome["file"], (False, "store_inconsistent_with_anchor"))
 
     def test_failure_after_allow_never_reenables_the_authorization(self):
         # consume-then-execute: if the executor crashes after the gate allowed, the authorization

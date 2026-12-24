@@ -13,7 +13,8 @@
   "tests": [
    "test_sar_hardening.EncodingEdges.test_protected_header_with_extra_parameter_rejected",
    "test_sar_cose_specific.CoseStructureTests.test_non_deterministic_protected_header_rejected",
-   "test_sar_cose_specific.CoseStructureTests.test_protected_header_tampering_rejected"
+   "test_sar_cose_specific.CoseStructureTests.test_protected_header_tampering_rejected",
+   "test_sar_cross.CrossImplementation.test_boolean_header_label_is_rejected"
   ]
  },
  "SAR-REQ-003": {
@@ -316,6 +317,13 @@
    "test_sar_hardening.RollbackAndCrash.test_crash_at_every_statement_allows_at_most_once"
   ]
  },
+ "SAR-REQ-086": {
+  "cddl": "",
+  "tests": [
+   "test_sar_hardening.RollbackAndCrash.test_postcommit_failure_is_reported_as_committed_unconfirmed",
+   "test_sar_hardening.RollbackAndCrash.test_crash_at_every_statement_allows_at_most_once"
+  ]
+ },
  "SAR-REQ-090": {
   "cddl": "",
   "tests": [
@@ -347,7 +355,8 @@
   "cddl": "",
   "tests": [
    "test_sar_hardening.RollbackAndCrash.test_anchor_refuses_a_rolled_back_or_truncated_database",
-   "test_sar_hardening.RollbackAndCrash.test_rollback_without_anchor_reenables_a_consumed_authorization"
+   "test_sar_hardening.RollbackAndCrash.test_rollback_without_anchor_reenables_a_consumed_authorization",
+   "test_sar_hardening.RollbackAndCrash.test_static_anchor_protects_its_prefix_only"
   ],
   "declared": {
    "sar_cose": "pass (tests; optional anchor)",
@@ -452,7 +461,8 @@
  "SAR-REQ-130": {
   "cddl": "sar-receipt",
   "tests": [
-   "test_sar_scitt.ReceiptAdversarial.test_receipt_header_variants"
+   "test_sar_scitt.ReceiptAdversarial.test_receipt_header_variants",
+   "test_sar_scitt.SweepGaps.test_boolean_in_place_of_integer_one_in_a_receipt_header_is_rejected"
   ]
  },
  "SAR-REQ-131": {

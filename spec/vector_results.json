@@ -2,23 +2,23 @@
  "counts": {
   "sar_cose": {
    "fail": 0,
-   "n/a": 47,
-   "pass": 143
+   "n/a": 50,
+   "pass": 145
   },
   "sar_indep": {
    "fail": 0,
-   "n/a": 50,
-   "pass": 140
+   "n/a": 54,
+   "pass": 141
   },
   "sar_indep_scitt": {
    "fail": 0,
-   "n/a": 143,
-   "pass": 47
+   "n/a": 145,
+   "pass": 50
   },
   "sar_scitt": {
    "fail": 0,
-   "n/a": 143,
-   "pass": 47
+   "n/a": 145,
+   "pass": 50
   }
  },
  "results": {
@@ -225,6 +225,9 @@
     "status": "pass"
    },
    "gate-022": {
+    "status": "pass"
+   },
+   "gate-022b": {
     "status": "pass"
    },
    "gate-023": {
@@ -564,6 +567,18 @@
     "note": "sar_cose does not implement scitt vectors",
     "status": "n/a"
    },
+   "sc-019c": {
+    "note": "sar_cose does not implement scitt vectors",
+    "status": "n/a"
+   },
+   "sc-019d": {
+    "note": "sar_cose does not implement scitt vectors",
+    "status": "n/a"
+   },
+   "sc-019e": {
+    "note": "sar_cose does not implement scitt vectors",
+    "status": "n/a"
+   },
    "sc-020": {
     "note": "sar_cose does not implement scitt vectors",
     "status": "n/a"
@@ -638,6 +653,9 @@
     "status": "pass"
    },
    "seq-132": {
+    "status": "pass"
+   },
+   "seq-133": {
     "status": "pass"
    }
   },
@@ -844,6 +862,9 @@
     "status": "pass"
    },
    "gate-022": {
+    "status": "pass"
+   },
+   "gate-022b": {
     "status": "pass"
    },
    "gate-023": {
@@ -1186,6 +1207,18 @@
     "note": "sar_indep does not implement scitt vectors",
     "status": "n/a"
    },
+   "sc-019c": {
+    "note": "sar_indep does not implement scitt vectors",
+    "status": "n/a"
+   },
+   "sc-019d": {
+    "note": "sar_indep does not implement scitt vectors",
+    "status": "n/a"
+   },
+   "sc-019e": {
+    "note": "sar_indep does not implement scitt vectors",
+    "status": "n/a"
+   },
    "sc-020": {
     "note": "sar_indep does not implement scitt vectors",
     "status": "n/a"
@@ -1261,6 +1294,10 @@
    },
    "seq-132": {
     "status": "pass"
+   },
+   "seq-133": {
+    "note": "n/a (needs interface ['postcommit_fault'])",
+    "status": "n/a"
    }
   },
   "sar_indep_scitt": {
@@ -1533,6 +1570,10 @@
     "status": "n/a"
    },
    "gate-022": {
+    "note": "sar_indep_scitt does not implement decision vectors",
+    "status": "n/a"
+   },
+   "gate-022b": {
     "note": "sar_indep_scitt does not implement decision vectors",
     "status": "n/a"
    },
@@ -1899,6 +1940,15 @@
    "sc-019b": {
     "status": "pass"
    },
+   "sc-019c": {
+    "status": "pass"
+   },
+   "sc-019d": {
+    "status": "pass"
+   },
+   "sc-019e": {
+    "status": "pass"
+   },
    "sc-020": {
     "status": "pass"
    },
@@ -1974,6 +2024,10 @@
     "status": "n/a"
    },
    "seq-132": {
+    "note": "sar_indep_scitt does not implement decision vectors",
+    "status": "n/a"
+   },
+   "seq-133": {
     "note": "sar_indep_scitt does not implement decision vectors",
     "status": "n/a"
    }
@@ -2251,6 +2305,10 @@
     "note": "sar_scitt does not implement decision vectors",
     "status": "n/a"
    },
+   "gate-022b": {
+    "note": "sar_scitt does not implement decision vectors",
+    "status": "n/a"
+   },
    "gate-023": {
     "note": "sar_scitt does not implement decision vectors",
     "status": "n/a"
@@ -2614,6 +2672,15 @@
    "sc-019b": {
     "status": "pass"
    },
+   "sc-019c": {
+    "status": "pass"
+   },
+   "sc-019d": {
+    "status": "pass"
+   },
+   "sc-019e": {
+    "status": "pass"
+   },
    "sc-020": {
     "status": "pass"
    },
@@ -2691,8 +2758,12 @@
    "seq-132": {
     "note": "sar_scitt does not implement decision vectors",
     "status": "n/a"
+   },
+   "seq-133": {
+    "note": "sar_scitt does not implement decision vectors",
+    "status": "n/a"
    }
   }
  },
- "vectors": 190
+ "vectors": 195
 }

@@ -327,7 +327,7 @@ def _verify_statement(stmt, content_type, keys, id_field, keyring):
     if canon["protected"] != bytes(stmt["protected"]):
         raise Deny("malformed statement: protected header changed")
     hdr = dcbor_decode_strict(canon["protected"])
-    if set(hdr.keys()) != {1, 3, 4}:
+    if any(type(k) is not int for k in hdr) or set(hdr.keys()) != {1, 3, 4}:
         raise Deny("protected header must contain exactly alg, content type, kid")
     if hdr[1] != ALG_ED25519 or type(hdr[1]) is not int:
         raise Deny("unsupported algorithm")
