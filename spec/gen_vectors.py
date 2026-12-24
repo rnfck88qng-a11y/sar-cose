@@ -377,6 +377,10 @@ def build():
         ("gate-022", "Protected header with alg -19 in a non-preferred two-byte encoding (signed)", ["SAR-REQ-002",
                                                                                                     "SAR-REQ-011"],
          dict(prot=b"\xa3\x01\x38\x12" + enc(3) + enc(CT_P) + enc(4) + enc(b"agent-1")), []),
+        # F4 (review 2026-11-23): Boolean true in place of the integer label 1, validly signed. Python's True == 1,
+        # so only an exact type check rejects it; the rejection here cannot come from a broken signature.
+        ("gate-022b", "Proposal protected header with Boolean true in place of integer label 1 (alg), validly signed",
+         ["SAR-REQ-002"], dict(prot=enc({True: -19, 3: CT_P, 4: b"agent-1"})), ["proposal"]),
     ]
     for vid, desc, reqs, kw, inv in cases:
         pp = proposal(**kw)
@@ -650,6 +654,12 @@ def build():
         BASE_REQS + ["SAR-REQ-091", "SAR-REQ-084"], P1,
         [step(p, [r1], now, log_fails=True), step(p, [r1], now)], [D("store_failure", logged=False), ALLOW],
         offline=True, offline_at=[(now, True)])
+    # F5 (review 2026-11-23): consumption committed, then the gate cannot confirm (checkpoint publication fails)
+    add("seq-133", "Consumption committed but the checkpoint cannot be published: DENY store_failure "
+        "(committed_unconfirmed, authorization stays consumed), then DENY replay",
+        BASE_REQS + ["SAR-REQ-085", "SAR-REQ-086"], P1,
+        [step(p, [r1], now, publish_fails=True), step(p, [r1], now)], [D("store_failure", logged=False), D("replay")],
+        offline=True, offline_at=[(now, True)], interfaces=["postcommit_fault"])
     build_scitt()
     return VECTORS
 
@@ -730,7 +740,8 @@ def entry(kind, prop, rats_cose, t_reg, log_id=LOG1, policy_id="p1"):
 
 
 def receipt(entries, index, t_reg, log_id=LOG1, signer=None, size=None, alg=-19, extra_hdr=None, kid=None,
-            attach_root=False, path_mutate=None, size_in_proof=None, sig_mutate=None, index_in_proof=None):
+            attach_root=False, path_mutate=None, size_in_proof=None, sig_mutate=None, index_in_proof=None,
+            hdr_override=None):
     size = len(entries) if size is None else size
     root = mth(entries[:size])
     path = mpath(index, entries[:size])
@@ -739,6 +750,8 @@ def receipt(entries, index, t_reg, log_id=LOG1, signer=None, size=None, alg=-19,
     hdr = {1: alg, 4: (kid or log_id).encode(), 395: 1, 15: {1: log_id, 6: t_reg}}
     if extra_hdr:
         hdr.update(extra_hdr)
+    if hdr_override is not None:   # replaces the whole header (dict.update cannot swap label 1 for True: True == 1)
+        hdr = hdr_override(log_id, kid or log_id, t_reg)
     prot = enc(hdr)
     proof = enc([size if size_in_proof is None else size_in_proof, index if index_in_proof is None else index_in_proof,
                  path])
@@ -859,6 +872,16 @@ def build_scitt():
     add_scitt("sc-019b", "Receipt protected header with an extra label 3: DENY receipt_invalid", SC, P1,
               [sstep(p, [r1], receipt(log7, 4, t_reg, extra_hdr={3: "application/cose"}), now)], [RI()],
               cddl_invalid=["receipt"])
+    # F4 (review 2026-11-23): Boolean true where SAR-REQ-130 requires the integer 1, validly signed by the trusted log
+    for vid, what, mk in (
+            ("sc-019c", "Boolean true in place of integer label 1 (alg)",
+             lambda lg, k, t: {True: -19, 4: k.encode(), 395: 1, 15: {1: lg, 6: t}}),
+            ("sc-019d", "vds value Boolean true instead of integer 1",
+             lambda lg, k, t: {1: -19, 4: k.encode(), 395: True, 15: {1: lg, 6: t}}),
+            ("sc-019e", "CWT claims with Boolean true in place of integer label 1 (iss)",
+             lambda lg, k, t: {1: -19, 4: k.encode(), 395: 1, 15: {True: lg, 6: t}})):
+        add_scitt(vid, f"Receipt protected header with {what}: DENY receipt_invalid", SC, P1,
+                  [sstep(p, [r1], receipt(log7, 4, t_reg, hdr_override=mk), now)], [RI()], cddl_invalid=["receipt"])
     add_scitt("sc-020", "Receipt with the root attached as payload (not detached): DENY receipt_invalid", SC, P1,
               [sstep(p, [r1], receipt(log7, 4, t_reg, attach_root=True), now)], [RI()], cddl_invalid=["receipt"])
     add_scitt("sc-021", "Receipt signature with one bit flipped: DENY receipt_invalid", SC, P1,

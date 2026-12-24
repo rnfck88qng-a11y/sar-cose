@@ -174,9 +174,10 @@ def verify_statement(stmt, pub_hex, content_type, kid, allowed_algs=(ALG_ED25519
     content type and kid, and the Ed25519 signature over the Sig_structure is valid."""
     try:
         hdr = strict_loads(stmt["protected"])
-        if not isinstance(hdr, Mapping) or set(hdr) != {HDR_ALG, HDR_CT, HDR_KID}:
+        # exact types (SAR-REQ-002/003): Python's True == 1, so a Boolean label or value would otherwise pass
+        if not isinstance(hdr, Mapping) or not _int_keys(hdr) or set(hdr) != {HDR_ALG, HDR_CT, HDR_KID}:
             return False
-        if MUT != "skip_alg_check" and hdr[HDR_ALG] not in allowed_algs:
+        if MUT != "skip_alg_check" and (type(hdr[HDR_ALG]) is not int or hdr[HDR_ALG] not in allowed_algs):
             return False
         if MUT != "skip_ctype_check" and hdr[HDR_CT] != content_type:
             return False
@@ -224,6 +225,11 @@ RATIFICATION_KEYS = frozenset({"v", "proposal_digest", "proposal_id", "overseer_
                                "valid_until", "policy_id"})
 POLICY_KEYS = frozenset({"policy_id", "quorum", "authorized_agents", "authorized_overseers"})
 MAX_ID_LEN = 256
+
+
+def _int_keys(m):
+    """Every map key is an integer, not a Boolean (type(True) is bool, but True == 1 and hash(True) == hash(1))."""
+    return all(type(k) is int for k in m)
 
 
 def _uint(x):
@@ -356,7 +362,11 @@ class FileAnchor:
 
 
 class StaticAnchor:
-    """A fixed checkpoint retained elsewhere (for example by an auditor). Never advanced."""
+    """A fixed checkpoint retained elsewhere (for example by an auditor). Never advanced. It protects only the
+    prefix of the log that it covers: authorizations consumed after that checkpoint are NOT protected against a
+    rollback to it (restoring the database to the checkpoint state re-enables them). Only an anchor that advances
+    with every ALLOW (FileAnchor, kept in a separate trust domain) protects later authorizations
+    (test_sar_hardening.RollbackAndCrash.test_static_anchor_protects_its_prefix_only)."""
 
     def __init__(self, checkpoint):
         self.cp = dict(checkpoint)
@@ -477,8 +487,15 @@ class Store:
 
     def consume_and_record(self, keys, rec):
         """Atomically consume every replay key of an authorization and record ALLOW (the record
-        lists the keys). Returns None on success, "replay" if any key was already consumed, or
-        "store_inconsistent_with_anchor"; in both failure cases nothing is changed."""
+        lists the keys). Returns:
+          None                              success: consumed, recorded and published;
+          "replay"                          a key was already consumed; nothing is changed;
+          "store_inconsistent_with_anchor"  the store is behind or diverges from its anchor; nothing is changed;
+          "committed_unconfirmed"           the consumption and the ALLOW record ARE committed, but the signed
+                                            checkpoint could not be published afterwards (SAR-REQ-086). The
+                                            authorization is used up: do not execute it, and do not present it
+                                            again expecting success (a retry is denied as replay); a new proposal
+                                            and ratification are needed."""
         rec = dict(rec, keys=sorted(keys))
         try:
             with self._write():
@@ -503,7 +520,13 @@ class Store:
             return "replay"
         except AnchorMismatch:
             return "store_inconsistent_with_anchor"
-        self._publish()
+        try:
+            self._publish()
+        except Exception:  # noqa: BLE001
+            # The consumption and the ALLOW record are COMMITTED: the authorization is used up and MUST NOT be
+            # re-enabled, but the gate cannot confirm the decision. Distinct from every pre-commit denial
+            # (SAR-REQ-084, 086): a caller must not read this denial as "nothing consumed, safe to present again".
+            return "committed_unconfirmed"
         return None
 
     def _walk(self):
@@ -681,6 +704,11 @@ class Gate:
         if MUT == "replay_key_with_time":
             keys = [f"{k}|{now}" for k in keys]
         failure = self.store.consume_and_record(keys, {"decision": "ALLOW", "proposal_id": pid})
+        if failure == "committed_unconfirmed":
+            try:
+                return self._deny(failure, pid)
+            except Exception:  # noqa: BLE001 - the store is failing; still report the post-commit state
+                return False, failure
         if failure:
             return self._deny(failure, pid)
         return True, "ok"

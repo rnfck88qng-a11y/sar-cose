@@ -669,6 +669,18 @@
    ]
   },
   {
+   "description": "Proposal protected header with Boolean true in place of integer label 1 (alg), validly signed: DENY invalid_statement",
+   "id": "gate-022b",
+   "kind": "decision",
+   "requirements": [
+    "SAR-REQ-002",
+    "SAR-REQ-090",
+    "SAR-REQ-095",
+    "SAR-REQ-100",
+    "SAR-REQ-102"
+   ]
+  },
+  {
    "description": "Proposal body with map keys out of order, validly signed: DENY invalid_statement",
    "id": "gate-023",
    "kind": "decision",
@@ -1623,6 +1635,19 @@
    ]
   },
   {
+   "description": "Consumption committed but the checkpoint cannot be published: DENY store_failure (committed_unconfirmed, authorization stays consumed), then DENY replay",
+   "id": "seq-133",
+   "kind": "decision",
+   "requirements": [
+    "SAR-REQ-085",
+    "SAR-REQ-086",
+    "SAR-REQ-090",
+    "SAR-REQ-095",
+    "SAR-REQ-100",
+    "SAR-REQ-102"
+   ]
+  },
+  {
    "description": "Receipt-gated execution, log of one entry: ALLOW",
    "id": "sc-001",
    "kind": "scitt",
@@ -1963,6 +1988,48 @@
   {
    "description": "Receipt protected header with an extra label 3: DENY receipt_invalid",
    "id": "sc-019b",
+   "kind": "scitt",
+   "requirements": [
+    "SAR-REQ-095",
+    "SAR-REQ-130",
+    "SAR-REQ-131",
+    "SAR-REQ-132",
+    "SAR-REQ-133",
+    "SAR-REQ-137",
+    "SAR-REQ-138"
+   ]
+  },
+  {
+   "description": "Receipt protected header with Boolean true in place of integer label 1 (alg): DENY receipt_invalid",
+   "id": "sc-019c",
+   "kind": "scitt",
+   "requirements": [
+    "SAR-REQ-095",
+    "SAR-REQ-130",
+    "SAR-REQ-131",
+    "SAR-REQ-132",
+    "SAR-REQ-133",
+    "SAR-REQ-137",
+    "SAR-REQ-138"
+   ]
+  },
+  {
+   "description": "Receipt protected header with vds value Boolean true instead of integer 1: DENY receipt_invalid",
+   "id": "sc-019d",
+   "kind": "scitt",
+   "requirements": [
+    "SAR-REQ-095",
+    "SAR-REQ-130",
+    "SAR-REQ-131",
+    "SAR-REQ-132",
+    "SAR-REQ-133",
+    "SAR-REQ-137",
+    "SAR-REQ-138"
+   ]
+  },
+  {
+   "description": "Receipt protected header with CWT claims with Boolean true in place of integer label 1 (iss): DENY receipt_invalid",
+   "id": "sc-019e",
    "kind": "scitt",
    "requirements": [
     "SAR-REQ-095",
